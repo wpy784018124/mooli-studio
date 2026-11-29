@@ -12,11 +12,11 @@ function scanMask(mask,rgba,remaining,w,h,points=[],bounds=null){
  for(let j=0;j<N;j++){const i=idx(j);if(mask[i]&&available(i))area++;}
  if(!area)return {issues:[],area:0,truncated:false};
  const limit=Math.max(2,Math.min(48,Math.floor(area*.015))),holesLimit=Math.max(2,Math.min(32,Math.floor(area*.01)));
- let issues=[],largest=0,components=[],total=0;
+ let issues=[],largest=0,components=[],total=0,overflow=false;
  function add(type,pixels,add,priority){
   if(!pixels.length)return;let l=w,r=-1,t=h,b=-1;
   for(const i of pixels){const x=i%w,y=Math.floor(i/w);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
-  total++;issues.push({type,pixels,add,priority,bounds:{x:l,y:t,w:r-l+1,h:b-t+1}});
+  total++;issues.push({type,pixels,add,priority,bounds:{x:l,y:t,w:r-l+1,h:b-t+1}});if(issues.length>24){issues.sort((a,b)=>b.priority-a.priority);issues.length=12;}
  }
  function visit(start,on,diag,cap){
   let n=0,j=0,touch=false,blocked=false,protectedPoint=false;
@@ -35,7 +35,7 @@ function scanMask(mask,rgba,remaining,w,h,points=[],bounds=null){
   }
   return {n,save,touch,blocked,protectedPoint};
  }
- for(let j=0;j<N;j++){if(seen[j])continue;const i=idx(j);if(!mask[i]||!available(i))continue;const c=visit(j,true,true,limit);largest=Math.max(largest,c.n);if(c.n<=limit&&!c.protectedPoint)components.push(c);}
+ for(let j=0;j<N;j++){if(seen[j])continue;const i=idx(j);if(!mask[i]||!available(i))continue;const c=visit(j,true,true,limit);largest=Math.max(largest,c.n);if(c.n<=limit&&!c.protectedPoint){if(components.length<96)components.push(c);else overflow=true;}}
  for(const c of components)if(c.n<largest)add("fragment",c.save,false,100-c.n/100);
  seen.fill(0);
  for(let j=0;j<N;j++){if(seen[j])continue;const i=idx(j);if(mask[i]&&available(i))continue;const c=visit(j,false,false,holesLimit);if(!c.touch&&!c.blocked&&!c.protectedPoint&&c.n<=holesLimit)add("hole",c.save,true,80-c.n/100);}
@@ -52,7 +52,7 @@ function scanMask(mask,rgba,remaining,w,h,points=[],bounds=null){
   if(same>=2&&other>=3&&orth&&dd/other<=16&&ds/same-dd/other>=24){const key=Math.floor(x/24)+":"+Math.floor(y/24)+":"+own;let g=groups.get(key);if(!g){g={pixels:[],add:!own};groups.set(key,g);}g.pixels.push(i);}
  }
  for(const g of groups.values())if(g.pixels.length<=48)add("edge",g.pixels,g.add,40+Math.min(20,g.pixels.length));
- issues.sort((a,b)=>b.priority-a.priority);return {issues:issues.slice(0,12),area,truncated:total>12,total};
+ issues.sort((a,b)=>b.priority-a.priority);return {issues:issues.slice(0,12),area,truncated:total>12||overflow,total};
 }
 function issueMask(mask,remaining,issue){const out=mask.slice();let changed=0;for(const i of issue.pixels){if(!Number.isInteger(i)||i<0||i>=out.length||!remaining[i*4+3])continue;const v=issue.add?1:0;if(out[i]!==v){out[i]=v;changed++;}}return {mask:out,changed,clipped:false};}
 window.MooliReview={scanMask,issueMask};
