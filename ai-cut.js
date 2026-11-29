@@ -4,7 +4,7 @@ let active=false, positive=true, prompts=[], candidates=[], selected=0, busy=fal
 const baseRender=render;
 const note=s=>$('aiStatus').textContent=s;
 function controls(){
-  $('aiMode').disabled=!original;
+  $('aiMode').disabled=!original||active||busy;
   for(const id of ids.slice(1))$(id).disabled=!active||busy;
   $('aiRun').disabled=!active||busy||!prompts.some(p=>p.label===1);
   $('aiNext').disabled=!active||busy||candidates.length<2;
@@ -15,7 +15,7 @@ function controls(){
   $('aiNegative').setAttribute('aria-pressed',String(!positive));
 }
 function clearPrediction(){candidates=[];selected=0;}
-function invalidate(){job++;busy=false;clearPrediction();prompts=[];active=false;controls();}
+function invalidate(){job++;if(busy&&worker){worker.terminate();worker=null;}busy=false;clearPrediction();prompts=[];active=false;controls();}
 render=function(){invalidate();baseRender();controls();};
 function draw(){
   if(!original)return;
@@ -33,9 +33,9 @@ function draw(){
 }
 function showCandidate(){
   const c=candidates[selected];if(!c)return;
-  let count=0;for(let i=0;i<c.mask.length;i++)if(c.mask[i]&&remaining.data[i*4+3])count++;
+  let count=0,claimed=0;for(let i=0;i<c.mask.length;i++)if(c.mask[i]){if(remaining.data[i*4+3])count++;else if(foreground.data[i*4+3])claimed++;}
   const score=Number.isFinite(c.score)?' · 模型预测分数 '+c.score.toFixed(2):'';
-  note('候选 '+(selected+1)+' / '+candidates.length+' · '+count.toLocaleString()+' 个待提取像素'+score+'。绿色为选区，请检查是否带入相邻部件。');
+  note('候选 '+(selected+1)+' / '+candidates.length+' · '+count.toLocaleString()+' 个待提取像素 · '+claimed.toLocaleString()+' 个已拆出像素（自动排除）'+score+'。绿色为选区，请检查是否带入相邻部件。');
   $('aiApply').disabled=count===0;
   draw();if(count===0)$('aiApply').disabled=true;
 }
