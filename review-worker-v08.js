@@ -1,0 +1,1 @@
+self.window=self;importScripts('./review-core-v08.js');self.onmessage=({data:m})=>{try{const result=self.MooliReview.scanMask(m.mask,m.rgba,m.remaining,m.w,m.h,m.points,m.bounds);self.postMessage({id:m.id,result});}catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}};
