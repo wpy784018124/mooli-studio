@@ -1,0 +1,4 @@
+function psdHeader(b){if(b.byteLength<26)throw Error("PSD 文件头不完整");const d=new DataView(b);if(d.getUint32(0)!==0x38425053||d.getUint16(4)!==1)throw Error("只支持标准 PSD，不支持 PSB");const h=d.getUint32(14),w=d.getUint32(18),depth=d.getUint16(22),mode=d.getUint16(24);if(!w||!h||w>2048||h>2048||w*h>4194304)throw Error("手机实验版支持最长边 2048px 的 PSD");if(depth!==8||mode!==3)throw Error("只支持 8 位 RGB PSD");return {w,h};}
+function flattenLayers(children,out=[],path="",hidden=false){for(const l of children||[]){const name=String(l.name||"未命名"),label=path?path+"/"+name:name;if(l.children)flattenLayers(l.children,out,label,hidden||!!l.hidden);else out.push({layer:l,name:label,hidden:hidden||!!l.hidden});}return out;}
+function canvasMask(rgba,threshold=128){const out=new Uint8ClampedArray(rgba.length);for(let i=0;i<rgba.length;i+=4){const v=rgba[i+3]>=threshold?255:0;out[i]=out[i+1]=out[i+2]=v;out[i+3]=255;}return out;}
+window.MooliPSD={psdHeader,flattenLayers,canvasMask};
